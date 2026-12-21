@@ -1,0 +1,7 @@
+.DS_Store
+/cache/
+*.app/
+*.dSYM/
+*.zip
+*.bin
+*.bin.sha256
