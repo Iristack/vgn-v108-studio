@@ -74,6 +74,10 @@ The app cannot configure the keyboard over Bluetooth or 2.4 GHz, edit Windows la
 
 > **Check the model and firmware before proceeding.** The app sends each modified layer in full. Leave keys with vendor macros or a Device function (**设备功能**) label and a hexadecimal code unchanged. The app blocks replacement of unknown assignments that differ from its built-in reference for that key.
 
+## Download the app
+
+Download the ZIP ending in `macOS-arm64.zip` and the matching `SHA256SUMS.txt` from [GitHub Releases](https://github.com/Iristack/vgn-v108-studio/releases/latest). The app requires macOS 14 or later on Apple silicon. It is ad hoc signed and has not been notarized by Apple. Unzip the app, move it to Applications, and follow [Connection and permissions](#connection-and-permissions).
+
 ## Build from source
 
 Install the Xcode Command Line Tools or Xcode with the macOS SDK. The build uses Swift, Clang, and system frameworks. No third-party package manager is required. Run the following commands from the directory containing `build.sh`.
@@ -160,6 +164,12 @@ Run `bash build.sh test` to check editable and protected keys, Fn safeguards, ba
 ```
 
 The self-test does not write to a real device. Passing simulated tests cannot guarantee that a particular firmware version supports every action. When reporting an issue, include the app version, macOS version, keyboard model, connection mode, reproduction steps, and error message. Prefer an example that can be reproduced with an offline draft.
+
+### Automated builds and releases
+
+For branch pushes, pull requests, and manual runs, GitHub Actions runs simulated tests, builds the app, checks the signature and bundle contents, and runs the offline UI checks on the extracted app. Build artifacts are available from [Actions](https://github.com/Iristack/vgn-v108-studio/actions/workflows/macos.yml) for seven days.
+
+To publish, update the version in `Info.plist` and the changelog. Once the main branch passes CI, push a new tag such as `v1.1.1` on that commit. The workflow publishes the app ZIP and SHA-256 checksum only when the tag matches `CFBundleShortVersionString` and all checks pass. GitHub also provides source archives.
 
 ## License and attribution
 

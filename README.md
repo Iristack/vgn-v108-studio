@@ -74,6 +74,10 @@ V108 Studio 是一款面向 **VGN V108** 的 macOS 键位编辑器。你可以�
 
 > **确认型号和固件后再操作。** 每次写入都会发送整个变更层。已有厂商宏或显示「设备功能」及十六进制编号的键，建议保留原值。应用会阻止覆盖无法识别且与内置参考值不同的原功能。
 
+## 下载应用
+
+从 [GitHub Releases](https://github.com/Iristack/vgn-v108-studio/releases/latest) 下载以 `macOS-arm64.zip` 结尾的应用包和同版本的 `SHA256SUMS.txt`。适用于 macOS 14 及以上的 Apple 芯片 Mac。应用使用临时签名，未经 Apple 公证。解压后将 V108 Studio 拖入「应用程序」，再按下方[连接与权限](#连接与权限)操作。
+
 ## 从源码运行
 
 需要 Xcode 命令行工具或含 macOS SDK 的 Xcode。构建脚本使用 Swift、Clang 和系统框架，无需第三方包管理器。以下命令在包含 `build.sh` 的目录执行。
@@ -158,6 +162,12 @@ open "cache/V108 Studio.app"
 ```
 
 自测不写入真实设备。模拟测试通过不能保证某一固件支持全部动作。报告问题时请附上应用版本、macOS 版本、键盘型号、连接模式、操作步骤和错误提示，尽量提供可用离线草稿重现的例子。
+
+### 自动构建与发布
+
+GitHub Actions 在分支推送、拉取请求或手动运行时执行模拟测试，构建应用，检查签名和包内文件，再从解压的应用运行离线界面自测。可从 [Actions](https://github.com/Iristack/vgn-v108-studio/actions/workflows/macos.yml) 下载保留 7 天的构建产物。
+
+维护者发布时先更新 `Info.plist` 中的版本和更新记录。确认主分支通过检查后，从对应提交推送形如 `v1.1.1` 的新标签。只有标签与 `CFBundleShortVersionString` 匹配且检查全部通过时，才会自动发布应用 ZIP 和 SHA-256 校验文件。GitHub 另提供源码压缩包。
 
 ## 许可与声明
 
