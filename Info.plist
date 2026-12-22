@@ -6,8 +6,8 @@
 <key>CFBundleExecutable</key><string>V108Studio</string>
 <key>CFBundleIconFile</key><string>Studio</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>6</string>
-<key>CFBundleShortVersionString</key><string>1.1.1</string>
+<key>CFBundleVersion</key><string>8</string>
+<key>CFBundleShortVersionString</key><string>1.1.2</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSInputMonitoringUsageDescription</key><string>通过 USB 读取与配置 V108 键位，不收集打字内容。</string>

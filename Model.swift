@@ -1,3 +1,6 @@
+#if SWIFT_PACKAGE
+import V108Device
+#endif
 import SwiftUI
 import UniformTypeIdentifiers
 func confirm(_ title:String,_ note:String,_ ok:String)->Bool {

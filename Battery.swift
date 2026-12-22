@@ -1,3 +1,6 @@
+#if SWIFT_PACKAGE
+import V108Device
+#endif
 import Foundation
 
 // A missing report must never turn into a 0% battery reading.

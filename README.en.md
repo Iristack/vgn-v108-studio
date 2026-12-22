@@ -59,13 +59,26 @@ Click the battery button at the top of the main window. Toggle **在桌面显示
 
 The app polls about every 15 seconds. It checks USB first, then tries a matching 2.4 GHz receiver if the wired device is absent. Sleep, device activity, and configuration writes can delay a poll. Missing readings appear as a dash and never trigger a 0% alert. The percentage comes from the keyboard. The app does not infer charging status. Bluetooth battery reporting is unsupported.
 
+## Optional SideBarKit integration
+
+V108 Studio 1.1.2 includes [SideBarKit SDK 0.3.0](https://github.com/Iristack/SideBarKit/releases/tag/0.3.0) by default. The first build from source requires Swift 6 and network access for SwiftPM. The SDK targets macOS 14 or later. The separately installed public host 0.2.1 requires macOS 26 or later. Without a host, the battery menu stays in the menu bar.
+
+1. Start your trusted `SideBarKitHost.app`. In V108 Studio, click the battery in the main window and open **SideBarKit → 连接设置…**. Alternatively, press **⌘,** in V108 Studio to open a floating connection panel. It stays visible when switching apps in Stage Manager. Choose **在此屏幕打开主窗口** to bring the editor to that display.
+2. Click **选择宿主**, select the matching running copy (**运行中**), and verify the path and signature before choosing **信任并连接**. A previously saved path is only a discovery hint.
+3. In the host’s App Access panel, verify `local.v108.studio` and its path before allowing access. Check sidebar visibility if the icon remains at the top. Use **找到图标** to locate it across displays. Input Monitoring requires separate macOS approval.
+4. The menu bar icon returns when the host goes offline. Reconnection is automatic. **断开连接** pauses reconnection while keeping trust. **重连** resumes it. **忘记宿主** clears the client selection only. Review approvals again after ad hoc signature changes.
+
+The icon shows percentage and progress, turns orange below the threshold and shows a dash for missing readings. Only battery display data and menu contents are shared locally. The host can refresh battery data, toggle the desktop card, configure alerts, open the app or quit. The integration exposes no keymap access, keyboard writes or backup imports.
+
+To build offline without the SDK, run `SIDEBARKIT_ENABLED=0 bash build.sh "cache/standalone/V108 Studio.app"`. This build keeps the native menu bar and desktop card.
+
 ## Compatibility
 
 | Item | Current support |
 | --- | --- |
 | Device | VGN V108, USB VID `391D`, PID `2006` |
 | Keymap editing | Wired USB, keyboard in Mac mode, one keyboard at a time |
-| Battery | Tested over USB. Experimental support for receiver `391D:2A02` has only been tested with simulated reports |
+| Battery | Readings verified over USB and with a 2.4 GHz receiver (`391D:2A02`). Wireless polling remains experimental |
 | System | Targets macOS 14.0 or later. Tested on Apple silicon running macOS 26.4 |
 | Editable layers | Base and Fn, each with 107 physical keys and three dial actions |
 | Assignments | Regular keys, modifiers, single key combinations, media controls, system shortcuts, and selected lighting actions |
@@ -154,6 +167,7 @@ The app builds and verifies a reference keymap in memory from the public layout.
 | `Model.swift` | Connection state, drafts, undo, and restore |
 | `UI.swift`, `Studio.swift` | SwiftUI views, windows, and application lifecycle |
 | `Tests.swift` | Simulated device tests and failure cases |
+| `SideBarIntegration.swift` | Host discovery, menu binding and connection settings |
 | `build.sh` | Compilation, resource packaging, and local signing |
 
 Run `bash build.sh test` to check editable and protected keys, Fn safeguards, backup round trips, unknown functions, configuration drift, failure handling, battery report parsing, and alert thresholds. After building the app, you can also run the offline UI self-test.
@@ -169,7 +183,7 @@ The self-test does not write to a real device. Passing simulated tests cannot gu
 
 For branch pushes, pull requests, and manual runs, GitHub Actions runs simulated tests, builds the app, checks the signature and bundle contents, and runs the offline UI checks on the extracted app. Build artifacts are available from [Actions](https://github.com/Iristack/vgn-v108-studio/actions/workflows/macos.yml) for seven days.
 
-To publish, update the version in `Info.plist` and the changelog. Once the main branch passes CI, push a new tag such as `v1.1.1` on that commit. The workflow publishes the app ZIP and SHA-256 checksum only when the tag matches `CFBundleShortVersionString` and all checks pass. GitHub also provides source archives.
+To publish, update the version in `Info.plist` and the changelog. Once the main branch passes CI, push a new tag such as `v1.1.2` on that commit. The workflow publishes the app ZIP and SHA-256 checksum only when the tag matches `CFBundleShortVersionString` and all checks pass. GitHub also provides source archives.
 
 ## License and attribution
 

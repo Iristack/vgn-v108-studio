@@ -1,8 +1,14 @@
+#if SWIFT_PACKAGE
+import V108Device
+#endif
 import SwiftUI
-@main final class Studio:NSObject,NSApplicationDelegate,NSWindowDelegate{
+@main @MainActor final class Studio:NSObject,NSApplicationDelegate,NSWindowDelegate{
  var window:NSWindow!
  var model:Model!
  let power=BatteryController()
+ #if canImport(SideBarKit)
+ private var connectionPanel:NSPanel?
+ #endif
  static func main(){
   let app=NSApplication.shared
   let delegate=Studio()
@@ -21,6 +27,9 @@ import SwiftUI
   let menu=NSMenu();app.mainMenu=menu
   let a=NSMenu(title:"V108 Studio")
   a.addItem(withTitle:"关于 V108 Studio",action:#selector(NSApplication.orderFrontStandardAboutPanel(_:)),keyEquivalent:"")
+  #if canImport(SideBarKit)
+  a.addItem(withTitle:"SideBarKit 连接设置…",action:#selector(showConnection),keyEquivalent:",").target=self
+  #endif
   a.addItem(.separator())
   a.addItem(withTitle:"隐藏 V108 Studio",action:#selector(NSApplication.hide(_:)),keyEquivalent:"h")
   a.addItem(withTitle:"退出 V108 Studio",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
@@ -46,6 +55,9 @@ import SwiftUI
    model.note=""
    if small{model.slot=17;model.group=5}
    if CommandLine.arguments.contains("--check"){
+    #if canImport(SideBarKit)
+    BatteryController().checkSideBarMenu()
+    #endif
     precondition(!model.live && !model.dirty)
     model.bind(0x020000cd)
     precondition(model.changes==[Key(page:0,slot:125)])
@@ -100,8 +112,41 @@ import SwiftUI
   showMain()
   if CommandLine.arguments.contains("--setup"){model.authorize()}else{model.sync()}
   power.start()
+  #if canImport(SideBarKit)
+  if CommandLine.arguments.contains("--sidebar-setup"){showConnection()}
+  #endif
  }
+ #if canImport(SideBarKit)
+ @objc func showConnection(){
+  // Keep this small setup panel accessible while switching to the host or System Settings.
+  if connectionPanel==nil{
+   let panel=NSPanel(contentRect:NSRect(x:0,y:0,width:520,height:320),
+                     styleMask:[.titled,.closable],backing:.buffered,defer:false)
+   panel.title="V108 Studio · 侧栏连接"
+   panel.isReleasedWhenClosed=false;panel.hidesOnDeactivate=false
+   panel.isFloatingPanel=true;panel.level = .floating
+   panel.collectionBehavior=[.canJoinAllApplications,.canJoinAllSpaces,.fullScreenAuxiliary]
+   panel.contentView=NSHostingView(rootView:SideBarSetup(link:power.sideBar,model:model,
+    openEditor:{[weak self,weak panel] in
+     guard let self else{return}
+     if let frame=panel?.screen?.visibleFrame{
+      self.window.setFrameOrigin(NSPoint(x:frame.midX-self.window.frame.width/2,y:frame.midY-self.window.frame.height/2))
+     }
+     panel?.close()
+     self.showMain()
+    },close:{[weak panel] in panel?.close()}))
+   connectionPanel=panel
+  }
+  guard let panel=connectionPanel else{return}
+  if let screen=NSScreen.screens.first(where:{CGDisplayIsBuiltin(CGDirectDisplayID(($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0)) != 0}) ?? NSScreen.main{
+   let frame=screen.visibleFrame
+   panel.setFrameOrigin(NSPoint(x:frame.midX-panel.frame.width/2,y:frame.midY-panel.frame.height/2))
+  }
+  panel.makeKeyAndOrderFront(nil)
+ }
+ #endif
  func showMain(){
+  if window?.isMiniaturized==true{window?.deminiaturize(nil)}
   window?.makeKeyAndOrderFront(nil)
   NSApp.activate(ignoringOtherApps:true)
  }
@@ -122,6 +167,16 @@ import SwiftUI
  func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply{
   guard model != nil else{return .terminateNow}
   if model.dirty && window?.isVisible != true{showMain()}
-  return canQuit() ? .terminateNow:.terminateCancel
+  guard canQuit() else{return .terminateCancel}
+  #if canImport(SideBarKit)
+  if power.sideBar.active{
+   Task {
+    await power.sideBar.stop()
+    sender.reply(toApplicationShouldTerminate:true)
+   }
+   return .terminateLater
+  }
+  #endif
+  return .terminateNow
  }
 }

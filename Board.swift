@@ -1,3 +1,6 @@
+#if SWIFT_PACKAGE
+import V108Device
+#endif
 import Foundation
 import CryptoKit
 

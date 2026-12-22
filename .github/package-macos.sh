@@ -14,8 +14,15 @@ files=(
   "$app/Contents/Info.plist"
   "$exe"
   "$app/Contents/Resources/Studio.icns"
+  "$app/Contents/Resources/SideBarKit-LICENSE.txt"
+  "$app/Contents/Resources/SideBarKit_SideBarKit.bundle/Info.plist"
   "$app/Contents/_CodeSignature/CodeResources"
 )
+for language in de en fr ja zh-hans; do
+  strings="$app/Contents/Resources/SideBarKit_SideBarKit.bundle/$language.lproj/Connection.strings"
+  plutil -lint "$strings"
+  files+=("$strings")
+done
 export LC_ALL=C
 diff -u <(printf '%s\n' "${files[@]}" | sort) <(find "$app" ! -type d | sort)
 for file in "${files[@]}"; do
@@ -26,6 +33,8 @@ archive="$base-macOS-arm64.zip"
 sums="$base-SHA256SUMS.txt"
 stage=$(mktemp -d "$PWD/package.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
+iconutil -c iconset "$app/Contents/Resources/Studio.icns" -o "$stage/Studio.iconset"
+swift ../.github/check-icon.swift "$stage/Studio.iconset"
 zip -X -q "$stage/$archive" "${files[@]}"
 unzip -q "$stage/$archive" -d "$stage/check"
 codesign --verify --deep --strict "$stage/check/$app"

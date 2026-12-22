@@ -1,0 +1,15 @@
+{
+  "originHash" : "e137a9ce857896f510ed8716fd21121131ed2050477bdc63514624675d25f5f5",
+  "pins" : [
+    {
+      "identity" : "sidebarkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Iristack/SideBarKit.git",
+      "state" : {
+        "revision" : "40f907689a8a554651d1de1c79141f4b124218c0",
+        "version" : "0.3.0"
+      }
+    }
+  ],
+  "version" : 3
+}

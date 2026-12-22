@@ -5,3 +5,6 @@
 *.zip
 *.bin
 *.bin.sha256
+
+/.build/
+/.swiftpm/

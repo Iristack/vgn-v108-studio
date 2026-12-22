@@ -1,0 +1,4 @@
+module V108Device {
+    header "../Device.h"
+    export *
+}

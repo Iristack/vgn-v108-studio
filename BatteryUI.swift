@@ -1,10 +1,16 @@
 import SwiftUI
 import UserNotifications
+#if canImport(SideBarKit)
+import SideBarKit
+#endif
 
-final class BatteryController:NSObject,ObservableObject,UNUserNotificationCenterDelegate,NSMenuDelegate{
+@MainActor final class BatteryController:NSObject,ObservableObject,UNUserNotificationCenterDelegate,NSMenuDelegate{
  private let settings=UserDefaults.standard
  private lazy var center=UNUserNotificationCenter.current()
  private var item:NSStatusItem?
+ #if canImport(SideBarKit)
+ let sideBar=BatterySideBar()
+ #endif
  private var timer:Timer?
  private var desktop:DesktopPanel?
  private let desktopEntry=NSMenuItem()
@@ -12,7 +18,7 @@ final class BatteryController:NSObject,ObservableObject,UNUserNotificationCenter
  @objc func toggleDesktop(){
   desktopVisible.toggle()
   settings.set(desktopVisible,forKey:"showDesktopCard")
-  displayDesktop()
+  displayDesktop();updateStatus()
  }
  func displayDesktop(){
   guard item != nil else{return}
@@ -58,46 +64,99 @@ final class BatteryController:NSObject,ObservableObject,UNUserNotificationCenter
   enabled=d.bool(forKey:"lowAlertEnabled")
   super.init()
  }
- func start(){
-  center.delegate=self
-  let status=NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
-  item=status
+ private func installMenu(on status:NSStatusItem){
   menu.delegate=self
-  func action(_ title:String,_ selector:Selector){
-   let entry=menu.addItem(withTitle:title,action:selector,keyEquivalent:"")
-   entry.target=self
+  func action(_ id:BatteryCommand,_ title:String,_ selector:Selector,_ entry:NSMenuItem=NSMenuItem()){
+   entry.identifier=id.identifier;entry.title=title
+   entry.action=selector;entry.target=self;menu.addItem(entry)
   }
   menu.addItem(headline);menu.addItem(details)
   menu.addItem(.separator())
-  action("立即刷新",#selector(refresh))
-  pref.action=#selector(configure);pref.target=self;menu.addItem(pref)
+  action(.refresh,"立即刷新",#selector(refresh))
+  action(.desktop,"",#selector(toggleDesktop),desktopEntry)
+  action(.settings,"",#selector(configure),pref)
   menu.addItem(footer)
   menu.addItem(.separator())
-  action("打开 V108 Studio",#selector(reopen))
-  action("退出 V108 Studio",#selector(quit))
-  desktopEntry.action=#selector(toggleDesktop);desktopEntry.target=self
-  menu.insertItem(desktopEntry,at:4)
-  status.menu=menu;displayDesktop()
+  action(.open,"打开 V108 Studio",#selector(reopen))
+  action(.quit,"退出 V108 Studio",#selector(quit))
+  status.menu=menu
+ }
+ func start(){
+  guard item==nil else{return}
+  center.delegate=self
+  let status=NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
+  item=status
+  installMenu(on:status)
+  displayDesktop()
   updateStatus()
-  let clock=Timer(timeInterval:15,repeats:true){[weak self] _ in self?.refresh()}
+  let clock=Timer(timeInterval:15,repeats:true){[weak self] _ in Task { @MainActor in self?.refresh() }}
   clock.tolerance=1;RunLoop.main.add(clock,forMode:.common);timer=clock
   NSWorkspace.shared.notificationCenter.addObserver(self,selector:#selector(wake),name:NSWorkspace.didWakeNotification,object:nil)
   refresh()
  }
+ #if canImport(SideBarKit)
+ func checkSideBarMenu(){
+  let top=NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
+  defer{NSStatusBar.system.removeStatusItem(top)}
+  installMenu(on:top)
+  desktopEntry.title="显示桌面电量卡片"
+  updateStatus()
+  // Use a private, nonexistent endpoint. Never discover or approve a host in preview.
+  let identity=try! SideBarIdentity.signedApplication(at:Bundle.main.bundleURL)
+  let client=try! SideBarKitClient(trustedHost:identity,
+    endpoint:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+  func appearance(_ n:Int?,_ low:Bool=false)->SideBarAppearance{
+   BatterySideBar.appearance(level:n,low:low,icon:icon,tooltip:"V108")
+  }
+  let binding=try! BatterySideBar.attach(client,to:top,appearance:appearance(nil))
+  precondition(binding.id=="v108.battery" && binding.location == .top && top.isVisible)
+  precondition(binding.issues.isEmpty && binding.error==nil)
+  let disconnected=binding.state
+  precondition(disconnected.progress==nil && disconnected.badge=="—" && disconnected.tint == .primary)
+  let ids=disconnected.menu.compactMap{ row -> String? in
+   if case .action(let id,_,_,_)=row{return id}
+   return nil
+  }
+  precondition(ids==["refresh","desktop","settings","open","quit"])
+  let extra=NSMenuItem(title:"Other",action:#selector(refresh),keyEquivalent:"")
+  extra.target=self;extra.identifier = .init("extra");menu.addItem(extra)
+  desktopEntry.title="隐藏桌面电量卡片"
+  try! binding.sync(appearance:appearance(0,true))
+  precondition(binding.state.progress==0 && binding.state.tint == .orange)
+  precondition(binding.issues.contains{$0.id=="extra" && $0.reason == .notAllowed})
+  precondition(binding.state.menu.contains{if case .action("desktop","隐藏桌面电量卡片",_,_)=$0{return true};return false})
+  extra.identifier=BatteryCommand.refresh.identifier
+  do{try binding.sync();preconditionFailure("duplicate command accepted")}
+  catch{precondition(binding.error == .duplicateID("refresh") && top.isVisible)}
+  menu.removeItem(extra)
+  try! binding.sync(appearance:appearance(100))
+  precondition(binding.error==nil && binding.state.progress==1 && binding.state.badge=="100%")
+  try! binding.sync(appearance:appearance(76))
+  precondition(binding.state.progress==0.76 && binding.state.badge=="76%")
+  let panel=NSHostingView(rootView:SideBarConnectionSettings(client:client)
+    .environment(\.locale,Locale(identifier:"zh-Hans")).frame(width:480))
+  precondition(panel.fittingSize.height>0)
+  print("PASS • SideBarKit native menu, 5 actions, top fallback, sync, allowlist, recovery, power, settings")
+ }
+ #endif
  @objc func wake(){sample=BatterySample(raw:-1,transport:0);lastUpdate=nil;updateStatus();refresh()}
  func updateStatus(){
   let image=NSImage(systemSymbolName:icon,accessibilityDescription:"V108 键盘电量")
   image?.isTemplate=true
+  let tooltip="V108  ·  "+sample.source+"  "+summary
   if let button=item?.button{
    button.image=image;button.imagePosition = .imageLeading
    button.title=" "+summary
    button.font = .monospacedDigitSystemFont(ofSize:12,weight:.medium)
-   button.toolTip="V108  ·  "+sample.source+"  "+summary
+   button.toolTip=tooltip
   }
   headline.title="V108    "+summary+"    "+sample.source
   details.title=lastUpdate.map{"上次查询  "+$0.formatted(date:.omitted,time:.standard)} ?? "尚未查询"
   pref.title=enabled ? "低于 \(threshold)% 时提醒…":"设置低电量提醒…"
   footer.isHidden=error.isEmpty;footer.title=error
+  #if canImport(SideBarKit)
+  if let item{sideBar.publish(top:item,level:sample.level,low:low,icon:icon,tooltip:tooltip)}
+  #endif
  }
  func menuWillOpen(_ menu:NSMenu){updateStatus();refresh()}
  @objc func refresh(){
@@ -163,12 +222,7 @@ final class BatteryController:NSObject,ObservableObject,UNUserNotificationCenter
  }
  func post(test:Bool){
   guard enabled,!sending else{return}
-  let token=generation
-  let content=UNMutableNotificationContent()
-  content.title=test ? "V108 · 测试通知":"V108 键盘电量低"
-  content.body=test ? "低电量提醒已启用，当前阈值为 \(threshold)%。":"当前电量 \(summary)，已低于 \(threshold)%。请及时充电。"
-  content.sound = .default
-  let request=UNNotificationRequest(identifier:test ? "v108.test":"v108.low",content:content,trigger:nil)
+  let token=generation,level=summary,limit=threshold
   sending=true
   center.getNotificationSettings{[weak self] state in
    DispatchQueue.main.async{
@@ -177,6 +231,11 @@ final class BatteryController:NSObject,ObservableObject,UNUserNotificationCenter
     guard state.authorizationStatus == .authorized || state.authorizationStatus == .provisional else{
      self.sending=false;self.error="通知未获允许，请检查系统设置";self.updateStatus();return
     }
+    let content=UNMutableNotificationContent()
+    content.title=test ? "V108 · 测试通知":"V108 键盘电量低"
+    content.body=test ? "低电量提醒已启用，当前阈值为 \(self.threshold)%。":"当前电量 \(level)，已低于 \(limit)%。请及时充电。"
+    content.sound = .default
+    let request=UNNotificationRequest(identifier:test ? "v108.test":"v108.low",content:content,trigger:nil)
     self.center.add(request){err in
      DispatchQueue.main.async{
       self.sending=false
@@ -191,7 +250,7 @@ final class BatteryController:NSObject,ObservableObject,UNUserNotificationCenter
    }
   }
  }
- func userNotificationCenter(_ center:UNUserNotificationCenter,willPresent notification:UNNotification,withCompletionHandler completionHandler:@escaping(UNNotificationPresentationOptions)->Void){
+ nonisolated func userNotificationCenter(_ center:UNUserNotificationCenter,willPresent notification:UNNotification,withCompletionHandler completionHandler:@escaping(UNNotificationPresentationOptions)->Void){
   completionHandler([.banner,.sound])
  }
 }
@@ -227,6 +286,9 @@ struct BatteryPanel:View{
     Spacer()
     Button("重置位置"){power.resetPosition()}
    }
+   #if canImport(SideBarKit)
+   SideBarSettings(link:power.sideBar)
+   #endif
    Toggle("低电量通知",isOn:Binding(get:{power.enabled},set:power.setEnabled)).toggleStyle(.switch)
    HStack{
     Text("电量低于")
